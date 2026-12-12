@@ -1,0 +1,31 @@
+name: Build PDF from data file
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decode the PDF
+        run: |
+          node - <<'EOF'
+          const fs = require("fs");
+          const src = fs.readFileSync("pdf-b64.js", "utf8");
+          const parts = [...src.matchAll(/push\("([^"]*)"\)/g)].map(m => m[1]);
+          const buf = Buffer.from(parts.join(""), "base64");
+          fs.writeFileSync("optical-computer-research.pdf", buf);
+          console.log("wrote bytes:", buf.length, "head:", buf.slice(0, 8).toString("latin1"));
+          EOF
+      - name: Commit the PDF
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add optical-computer-research.pdf
+          git diff --cached --quiet && echo "PDF already up to date" || git commit -m "Add the PDF file"
+          git push
